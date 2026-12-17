@@ -1,0 +1,265 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FEDDY AI</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #000;
+    color: white;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+}
+
+header {
+    padding: 22px;
+    font-size: 26px;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+header span {
+    color: #00bfff;
+}
+
+.radar {
+    width: 65px;
+    height: 65px;
+    border: 2px solid #00bfff;
+    border-radius: 50%;
+    margin: 35px auto 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #00bfff;
+    font-size: 30px;
+    position: relative;
+}
+
+.radar.active {
+    animation: scan 1s linear infinite;
+    box-shadow: 0 0 15px #00bfff;
+}
+
+@keyframes scan {
+    to { transform: rotate(360deg); }
+}
+
+.status {
+    text-align: center;
+    color: #00bfff;
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+.welcome {
+    text-align: center;
+    margin-top: 65px;
+}
+
+.welcome h2 {
+    font-size: 23px;
+}
+
+.welcome p {
+    color: #888;
+    font-size: 14px;
+}
+
+#results {
+    padding: 22px;
+    padding-bottom: 200px;
+    white-space: pre-wrap;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+#sources {
+    padding: 0 22px 170px;
+}
+
+#sources a {
+    display: block;
+    color: #00bfff;
+    margin: 12px 0;
+}
+
+.search-area {
+    position: fixed;
+    bottom: 20px;
+    left: 4%;
+    width: 92%;
+    background: #171717;
+    border: 1px solid #333;
+    border-radius: 25px;
+    padding: 14px;
+}
+
+textarea {
+    width: 100%;
+    min-height: 45px;
+    max-height: 130px;
+    resize: vertical;
+    background: transparent;
+    color: white;
+    border: none;
+    outline: none;
+    font-size: 16px;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+button {
+    background: #00bfff;
+    color: black;
+    border: none;
+    border-radius: 50%;
+    width: 42px;
+    height: 42px;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+button:disabled {
+    opacity: 0.5;
+}
+
+@media (min-width: 700px) {
+    .search-area {
+        max-width: 650px;
+        left: 50%;
+        transform: translateX(-50%);
+    }
+
+    #results, #sources {
+        max-width: 750px;
+        margin: auto;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>F<span>EDDY</span></header>
+
+<div class="radar" id="radar">⌖</div>
+
+<div class="status" id="status">
+YOUR PERSONAL AI ASSISTANT
+</div>
+
+<div class="welcome" id="welcome">
+    <h2>How can I help you?</h2>
+    <p>Ask FEDDY anything.</p>
+</div>
+
+<div id="results" aria-live="polite"></div>
+<div id="sources"></div>
+
+<div class="search-area">
+    <textarea id="prompt"
+        placeholder="Ask FEDDY anything..."
+        aria-label="Enter your question"></textarea>
+
+    <div class="actions">
+        <button id="searchButton"
+            onclick="searchAI()">↑</button>
+    </div>
+</div>
+
+<script>
+async function searchAI() {
+
+    const prompt =
+        document.getElementById("prompt").value.trim();
+
+    if (!prompt) return;
+
+    const radar = document.getElementById("radar");
+    const status = document.getElementById("status");
+    const results = document.getElementById("results");
+    const sources = document.getElementById("sources");
+    const button = document.getElementById("searchButton");
+    const welcome = document.getElementById("welcome");
+
+    welcome.style.display = "none";
+    radar.classList.add("active");
+    status.textContent = "SEARCHING...";
+    results.textContent = "FEDDY is processing your request...";
+    sources.replaceChildren();
+    button.disabled = true;
+
+    try {
+
+        const response = await fetch("/api/search", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                prompt: prompt
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Search failed"
+            );
+        }
+
+        results.textContent = data.answer;
+
+        for (const source of data.sources || []) {
+
+            const link = document.createElement("a");
+
+            link.textContent = source.title;
+            link.href = source.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+
+            sources.appendChild(link);
+        }
+
+        status.textContent = "ANALYSIS COMPLETE";
+
+    } catch (error) {
+
+        results.textContent =
+            "Unable to complete search: " + error.message;
+
+        status.textContent = "SEARCH UNAVAILABLE";
+
+    } finally {
+
+        radar.classList.remove("active");
+        button.disabled = false;
+    }
+}
+
+document.getElementById("prompt")
+    .addEventListener("keydown", function(event) {
+
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            searchAI();
+        }
+    });
+</script>
+
+</body>
+</html>
