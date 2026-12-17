@@ -1,6 +1,8 @@
-from fastapi.responses import HTMLResponse
+
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
+from ddgs import DDGS
 import requests
 import html
 import re
@@ -8,12 +10,21 @@ from urllib.parse import quote
 
 app = FastAPI(title="FEDDY AI")
 
+
 class SearchRequest(BaseModel):
     prompt: str
+
+
+@app.get("/")
+def home():
+    with open("index.html", encoding="utf-8") as file:
+        return HTMLResponse(file.read())
+
 
 @app.get("/health")
 def health():
     return {"status": "FEDDY is online"}
+
 
 @app.post("/api/search")
 def search(request: SearchRequest):
@@ -24,62 +35,44 @@ def search(request: SearchRequest):
         raise HTTPException(400, "Enter a question")
 
     try:
-        response = requests.get(
-            "https://en.wikipedia.org/w/api.php",
-            params={
-                "action": "query",
-                "list": "search",
-                "srsearch": question,
-                "srlimit": 5,
-                "format": "json"
-            },
-            headers={"User-Agent": "FEDDYAssistant/1.0"},
-            timeout=20
+        results = DDGS().text(
+            question,
+            max_results=5
         )
-
-        response.raise_for_status()
-        results = response.json().get(
-            "query", {}
-        ).get("search", [])
-
-        if not results:
-            return {
-                "answer": "No information found.",
-                "sources": []
-            }
 
         summaries = []
         sources = []
 
         for item in results:
-            title = item["title"]
 
-            snippet = re.sub(
-                r"<.*?>", "",
-                item.get("snippet", "")
-            )
+            title = item.get("title", "")
+            body = item.get("body", "")
+            url = item.get("href", "")
 
-            summaries.append(
-                title + ": " + html.unescape(snippet)
-            )
+            if title or body:
+                summaries.append(
+                    title + "\n" + body
+                )
 
-            sources.append({
-                "title": title,
-                "url": "https://en.wikipedia.org/wiki/"
-                + quote(title.replace(" ", "_"))
-            })
+            if url:
+                sources.append({
+                    "title": title or "Open source",
+                    "url": url
+                })
+
+        if not summaries:
+            return {
+                "answer": "No web results found. Try another question.",
+                "sources": []
+            }
 
         return {
             "answer": "\n\n".join(summaries),
             "sources": sources
         }
 
-    except requests.RequestException:
+    except Exception:
         raise HTTPException(
-            503, "Search service unavailable"
+            503,
+            "Web search is temporarily unavailable. Please try again."
         )
-      
-@app.get("/", response_class=HTMLResponse)
-def home():
-    with open("index.html", encoding="utf-8") as file:
-        return file.read()
