@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from ddgs import DDGS
+from urllib.parse import urlparse
 import re
 
 app = FastAPI(title="FEDDY AI")
@@ -20,36 +21,15 @@ def home():
 
 @app.get("/health")
 def health():
-    return {"status": "FEDDY is online"}
+    return {"status": "FEDDY PDF Finder is online"}
 
 
 def clean_text(text):
-    text = re.sub(r"<[^>]+>", "", text)
-    text = re.sub(r"\s+", " ", text)
-    return text.strip()
+    return re.sub(r"\s+", " ", text or "").strip()
 
 
-def create_answer(question, results):
-    parts = []
-
-    for item in results:
-        title = clean_text(item.get("title", ""))
-        body = clean_text(item.get("body", ""))
-
-        if body:
-            parts.append(f"{title}: {body}" if title else body)
-
-    if not parts:
-        return "I couldn't find enough information. Please try another question."
-
-    answer = (
-        f"Your question: {question}\n\n"
-        "Here is a summary of the information found online:\n\n"
-        + "\n\n".join(parts[:5])
-        + "\n\nPlease check the source links for details and verify important information."
-    )
-
-    return answer
+def search_web(query):
+    return list(DDGS().text(query, max_results=10))
 
 
 @app.post("/api/search")
@@ -61,31 +41,81 @@ def search(request: SearchRequest):
         raise HTTPException(400, "Enter a question")
 
     try:
-        results = list(
-            DDGS().text(question, max_results=5)
-        )
+        queries = [
+            question + ' "question paper" filetype:pdf',
+            question + ' "previous year question paper"',
+            "VTU " + question + " question paper PDF",
+            "site:vtu.ac.in question paper PDF " + question
+        ]
 
-        sources = []
+        pdf_sources = []
+        website_sources = []
+        seen = set()
 
-        for item in results:
-            url = item.get("href", "")
+        for query in queries:
+            results = search_web(query)
 
-            if url.startswith(("https://", "http://")):
-                sources.append({
-                    "title": clean_text(item.get("title", "")) or "Open source",
-                    "url": url
-                })
+            for item in results:
+                url = item.get("href", "")
 
-        answer = create_answer(question, results)
+                if not url.startswith(("https://", "http://")):
+                    continue
+
+                if url in seen:
+                    continue
+
+                seen.add(url)
+
+                title = clean_text(item.get("title", ""))
+                body = clean_text(item.get("body", ""))
+                host = urlparse(url).hostname or ""
+                path = urlparse(url).path.lower()
+
+                # Reject unrelated general information
+                text = (title + " " + body + " " + url).lower()
+
+                if not any(word in text for word in [
+                    "question paper", "questionpaper",
+                    "qp", "exam paper", "model paper"
+                ]):
+                    continue
+
+                result = {
+                    "title": title or "Question paper",
+                    "url": url,
+                    "description": body
+                }
+
+                if path.endswith(".pdf"):
+                    pdf_sources.append(result)
+                else:
+                    website_sources.append(result)
+
+        # Official VTU links first when available
+        def priority(item):
+            host = urlparse(item["url"]).hostname or ""
+            return 0 if host == "vtu.ac.in" or host.endswith(".vtu.ac.in") else 1
+
+        pdf_sources.sort(key=priority)
+        website_sources.sort(key=priority)
+
+        sources = pdf_sources + website_sources
 
         return {
-            "answer": answer,
+            "answer": (
+                f"Found {len(pdf_sources)} direct PDF candidates "
+                f"and {len(website_sources)} related websites. "
+                "Verify the subject code, scheme and exam year before downloading."
+                if sources else
+                "No matching question papers were found. Try including the subject code or scheme."
+            ),
+            "pdf_count": len(pdf_sources),
+            "website_count": len(website_sources),
             "sources": sources
         }
 
     except Exception:
         raise HTTPException(
             503,
-            "FEDDY search is temporarily unavailable. Please try again."
+            "Question paper search is temporarily unavailable."
         )
- 
