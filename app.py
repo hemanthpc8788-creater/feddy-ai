@@ -5,8 +5,10 @@ from pydantic import BaseModel
 from ddgs import DDGS
 from urllib.parse import urlparse
 import re
+import logging
 
 app = FastAPI(title="FEDDY AI")
+logging.basicConfig(level=logging.INFO)
 
 
 class SearchRequest(BaseModel):
@@ -21,15 +23,11 @@ def home():
 
 @app.get("/health")
 def health():
-    return {"status": "FEDDY PDF Finder is online"}
+    return {"status": "FEDDY is online"}
 
 
 def clean_text(text):
     return re.sub(r"\s+", " ", text or "").strip()
-
-
-def search_web(query):
-    return list(DDGS().text(query, max_results=10))
 
 
 @app.post("/api/search")
@@ -41,81 +39,81 @@ def search(request: SearchRequest):
         raise HTTPException(400, "Enter a question")
 
     try:
-        queries = [
-            question + ' "question paper" filetype:pdf',
-            question + ' "previous year question paper"',
-            "VTU " + question + " question paper PDF",
-            "site:vtu.ac.in question paper PDF " + question
-        ]
+        query = (
+            question
+            + ' "question paper" filetype:pdf'
+        )
+
+        with DDGS(timeout=20) as search_engine:
+            results = search_engine.text(
+                query,
+                region="in-en",
+                max_results=10,
+                backend="auto"
+            )
 
         pdf_sources = []
         website_sources = []
         seen = set()
 
-        for query in queries:
-            results = search_web(query)
+        for item in results:
 
-            for item in results:
-                url = item.get("href", "")
+            url = item.get("href", "")
 
-                if not url.startswith(("https://", "http://")):
-                    continue
+            if not url.startswith(("https://", "http://")):
+                continue
 
-                if url in seen:
-                    continue
+            if url in seen:
+                continue
 
-                seen.add(url)
+            seen.add(url)
 
-                title = clean_text(item.get("title", ""))
-                body = clean_text(item.get("body", ""))
-                host = urlparse(url).hostname or ""
-                path = urlparse(url).path.lower()
+            title = clean_text(item.get("title", "Question paper"))
+            description = clean_text(item.get("body", ""))
 
-                # Reject unrelated general information
-                text = (title + " " + body + " " + url).lower()
+            path = urlparse(url).path.lower()
 
-                if not any(word in text for word in [
-                    "question paper", "questionpaper",
-                    "qp", "exam paper", "model paper"
-                ]):
-                    continue
+            result = {
+                "title": title,
+                "url": url,
+                "description": description
+            }
 
-                result = {
-                    "title": title or "Question paper",
-                    "url": url,
-                    "description": body
-                }
-
-                if path.endswith(".pdf"):
-                    pdf_sources.append(result)
-                else:
-                    website_sources.append(result)
-
-        # Official VTU links first when available
-        def priority(item):
-            host = urlparse(item["url"]).hostname or ""
-            return 0 if host == "vtu.ac.in" or host.endswith(".vtu.ac.in") else 1
-
-        pdf_sources.sort(key=priority)
-        website_sources.sort(key=priority)
+            if path.endswith(".pdf"):
+                pdf_sources.append(result)
+            else:
+                website_sources.append(result)
 
         sources = pdf_sources + website_sources
 
+        if pdf_sources:
+            answer = (
+                f"Found {len(pdf_sources)} direct PDF candidates. "
+                "Check the paper details before using them."
+            )
+        elif website_sources:
+            answer = (
+                "Found related websites, but no direct PDF links. "
+                "Check the websites for available downloads."
+            )
+        else:
+            answer = (
+                "No matching results found. Try another search."
+            )
+
         return {
-            "answer": (
-                f"Found {len(pdf_sources)} direct PDF candidates "
-                f"and {len(website_sources)} related websites. "
-                "Verify the subject code, scheme and exam year before downloading."
-                if sources else
-                "No matching question papers were found. Try including the subject code or scheme."
-            ),
+            "answer": answer,
             "pdf_count": len(pdf_sources),
             "website_count": len(website_sources),
             "sources": sources
         }
 
-    except Exception:
+    except Exception as error:
+        logging.exception("FEDDY search failed")
+
         raise HTTPException(
             503,
-            "Question paper search is temporarily unavailable."
+            f"Search service unavailable: {type(error).__name__}"
         )
+
+ 
