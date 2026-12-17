@@ -88,4 +88,3 @@ def search(request: SearchRequest):
             503,
             "FEDDY search is temporarily unavailable. Please try again."
         )
-
