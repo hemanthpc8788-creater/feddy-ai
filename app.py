@@ -79,3 +79,7 @@ def search(request: SearchRequest):
             503, "Search service unavailable"
         )
       
+@app.get("/", response_class=HTMLResponse)
+def home():
+    with open("index.html", encoding="utf-8") as file:
+        return file.read()
