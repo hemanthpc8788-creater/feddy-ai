@@ -3,10 +3,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from ddgs import DDGS
-import requests
-import html
 import re
-from urllib.parse import quote
 
 app = FastAPI(title="FEDDY AI")
 
@@ -26,6 +23,35 @@ def health():
     return {"status": "FEDDY is online"}
 
 
+def clean_text(text):
+    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"\s+", " ", text)
+    return text.strip()
+
+
+def create_answer(question, results):
+    parts = []
+
+    for item in results:
+        title = clean_text(item.get("title", ""))
+        body = clean_text(item.get("body", ""))
+
+        if body:
+            parts.append(f"{title}: {body}" if title else body)
+
+    if not parts:
+        return "I couldn't find enough information. Please try another question."
+
+    answer = (
+        f"Your question: {question}\n\n"
+        "Here is a summary of the information found online:\n\n"
+        + "\n\n".join(parts[:5])
+        + "\n\nPlease check the source links for details and verify important information."
+    )
+
+    return answer
+
+
 @app.post("/api/search")
 def search(request: SearchRequest):
 
@@ -35,44 +61,31 @@ def search(request: SearchRequest):
         raise HTTPException(400, "Enter a question")
 
     try:
-        results = DDGS().text(
-            question,
-            max_results=5
+        results = list(
+            DDGS().text(question, max_results=5)
         )
 
-        summaries = []
         sources = []
 
         for item in results:
-
-            title = item.get("title", "")
-            body = item.get("body", "")
             url = item.get("href", "")
 
-            if title or body:
-                summaries.append(
-                    title + "\n" + body
-                )
-
-            if url:
+            if url.startswith(("https://", "http://")):
                 sources.append({
-                    "title": title or "Open source",
+                    "title": clean_text(item.get("title", "")) or "Open source",
                     "url": url
                 })
 
-        if not summaries:
-            return {
-                "answer": "No web results found. Try another question.",
-                "sources": []
-            }
+        answer = create_answer(question, results)
 
         return {
-            "answer": "\n\n".join(summaries),
+            "answer": answer,
             "sources": sources
         }
 
     except Exception:
         raise HTTPException(
             503,
-            "Web search is temporarily unavailable. Please try again."
+            "FEDDY search is temporarily unavailable. Please try again."
         )
+
