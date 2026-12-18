@@ -414,29 +414,4 @@ def search(request: SearchRequest):
                 "pdf_links_checked": result["pdf_links_checked"]
             }
 
-        answer, sources = general_search(question)
-
-        return {
-            "answer": answer,
-            "sources": sources,
-            "pdf_sources": [],
-            "website_sources": [],
-            "pdf_count": 0,
-            "website_count": len(sources)
-        }
-
-    except Exception:
-        logger.exception("FEDDY search failed")
-
-        return {
-            "answer": (
-                "FEDDY encountered a temporary error. "
-                "Please try again."
-            ),
-            "sources": [],
-            "pdf_sources": [],
-            "website_sources": [],
-            "pdf_count": 0,
-            "website_count": 0
-        }
 
