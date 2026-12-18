@@ -10,7 +10,7 @@ import requests
 from bs4 import BeautifulSoup
 from ddgs import DDGS
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 
 logging.basicConfig(level=logging.INFO)
