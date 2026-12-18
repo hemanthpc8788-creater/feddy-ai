@@ -17,6 +17,13 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("FEDDY")
 
 app = FastAPI(title="FEDDY AI Assistant")
+@app.get("/feddy-icon-192.png")
+def icon_192():
+    return FileResponse("feddy-icon-192.png")
+
+@app.get("/feddy-icon-512.png")
+def icon_512():
+    return FileResponse("feddy-icon-512.png")
 @app.get("/manifest.json")
 def get_manifest():
     return {
