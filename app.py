@@ -398,3 +398,45 @@ def search(request: SearchRequest):
         )
 
 
+                answer = (
+                    "No matching PDF or website was found. "
+                    "Try a more specific subject, university, or year."
+                )
+
+            return {
+                "answer": answer,
+                "pdf_sources": pdf_sources,
+                "website_sources": website_sources,
+                "sources": pdf_sources + website_sources,
+                "pdf_count": len(pdf_sources),
+                "website_count": len(website_sources),
+                "pages_checked": result["pages_checked"],
+                "pdf_links_checked": result["pdf_links_checked"]
+            }
+
+        answer, sources = general_search(question)
+
+        return {
+            "answer": answer,
+            "sources": sources,
+            "pdf_sources": [],
+            "website_sources": [],
+            "pdf_count": 0,
+            "website_count": len(sources)
+        }
+
+    except Exception:
+        logger.exception("FEDDY search failed")
+
+        return {
+            "answer": (
+                "FEDDY encountered a temporary error. "
+                "Please try again."
+            ),
+            "sources": [],
+            "pdf_sources": [],
+            "website_sources": [],
+            "pdf_count": 0,
+            "website_count": 0
+        }
+
