@@ -25,6 +25,18 @@ def icon_192():
 def icon_512():
     return FileResponse("feddy-icon-512.png")
 @app.get("/manifest.json")
+"icons": [
+    {
+        "src": "/feddy-icon-192.png",
+        "sizes": "192x192",
+        "type": "image/png"
+    },
+    {
+        "src": "/feddy-icon-512.png",
+        "sizes": "512x512",
+        "type": "image/png"
+    }
+],
 def get_manifest():
     return {
         "id": "/",
