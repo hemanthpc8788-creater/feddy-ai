@@ -179,7 +179,43 @@ YOUR PERSONAL AI ASSISTANT
     </div>
 </div>
 
-<script>
+
+const FEDDY_HISTORY_KEY = "feddy_chat_history_v1";
+
+function getFeddyHistory() {
+    try {
+        return JSON.parse(
+            localStorage.getItem(FEDDY_HISTORY_KEY) || "[]"
+        );
+    } catch {
+        return [];
+    }
+}
+
+function saveFeddyMessage(role, content) {
+    const history = getFeddyHistory();
+
+    history.push({
+        role: role,
+        content: content,
+        time: new Date().toISOString()
+    });
+
+    // Keep the latest 100 messages
+    localStorage.setItem(
+        FEDDY_HISTORY_KEY,
+        JSON.stringify(history.slice(-100))
+    );
+}
+
+function clearFeddyHistory() {
+    if (confirm("Delete all FEDDY conversation history?")) {
+        localStorage.removeItem(FEDDY_HISTORY_KEY);
+        alert("Conversation history cleared.");
+        location.reload();
+    }
+}
+
 async function searchAI() {
 
     const prompt =
