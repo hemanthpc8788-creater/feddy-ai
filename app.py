@@ -116,4 +116,3 @@ def search(request: SearchRequest):
             f"Search service unavailable: {type(error).__name__}"
         )
 
- 
