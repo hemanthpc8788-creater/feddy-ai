@@ -1,0 +1,13 @@
+
+{
+  "id": "/",
+  "name": "FEDDY AI",
+  "short_name": "FEDDY",
+  "description": "Your personal AI assistant",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050505",
+  "theme_color": "#050505"
+}
