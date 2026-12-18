@@ -17,7 +17,20 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("FEDDY")
 
 app = FastAPI(title="FEDDY AI Assistant")
-
+@app.get("/manifest.json")
+def get_manifest():
+    return {
+        "id": "/",
+        "name": "FEDDY AI",
+        "short_name": "FEDDY",
+        "description": "Your personal AI assistant",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "orientation": "portrait",
+        "background_color": "#050505",
+        "theme_color": "#050505"
+    }
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; FEDDY/3.4)"
 }
