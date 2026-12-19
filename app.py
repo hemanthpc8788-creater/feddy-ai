@@ -68,10 +68,8 @@ MAX_PAGE_SIZE = 500000
 class SearchRequest(BaseModel):
     prompt: str
 
-
 def clean_text(value):
     return re.sub(r"\s+", " ", str(value or "")).strip()
-
 
 def safe_public_url(url):
     try:
