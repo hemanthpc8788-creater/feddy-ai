@@ -10,7 +10,6 @@ import requests
 from bs4 import BeautifulSoup
 from ddgs import DDGS
 from pathlib import Path
-from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 
