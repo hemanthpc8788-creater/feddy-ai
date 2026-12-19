@@ -21,22 +21,6 @@ app = FastAPI(title="FEDDY AI Assistant")
 def icon_192():
     return FileResponse("feddy-icon-192.png")
 
-@app.get("/feddy-icon-512.png")
-def icon_512():
-    return FileResponse("feddy-icon-512.png")
-@app.get("/manifest.json")
-"icons": [
-    {
-        "src": "/feddy-icon-192.png",
-        "sizes": "192x192",
-        "type": "image/png"
-    },
-    {
-        "src": "/feddy-icon-512.png",
-        "sizes": "512x512",
-        "type": "image/png"
-    }
-],
 @app.get("/manifest.json")
 def get_manifest():
     return {
@@ -47,6 +31,22 @@ def get_manifest():
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
+        "orientation": "portrait",
+        "background_color": "#050505",
+        "theme_color": "#050505",
+        "icons": [
+            {
+                "src": "/feddy-icon-192.png",
+                "sizes": "192x192",
+                "type": "image/png"
+            },
+            {
+                "src": "/feddy-icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png"
+            }
+        ]
+    }
         "orientation": "portrait",
         "background_color": "#050505",
         "theme_color": "#050505",
