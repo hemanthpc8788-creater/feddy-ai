@@ -37,6 +37,7 @@ def icon_512():
         "type": "image/png"
     }
 ],
+@app.get("/manifest.json")
 def get_manifest():
     return {
         "id": "/",
@@ -48,7 +49,20 @@ def get_manifest():
         "display": "standalone",
         "orientation": "portrait",
         "background_color": "#050505",
-        "theme_color": "#050505"
+        "theme_color": "#050505",
+        "icons": [
+            {
+                "src": "/feddy-icon-192.png",
+                "sizes": "192x192",
+                "type": "image/png"
+            },
+            {
+                "src": "/feddy-icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png"
+            }
+        ]
+    }
     }
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; FEDDY/3.4)"
