@@ -57,7 +57,6 @@ def get_manifest():
             }
         ]
     }
-    }
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; FEDDY/3.4)"
 }
