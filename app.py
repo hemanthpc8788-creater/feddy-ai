@@ -17,7 +17,13 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title="FEDDY AI Assistant")
 
 BASE_DIR = Path(__file__).resolve().parent
-
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(
+        BASE_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/"}
+    )
 @app.get("/feddy-icon-192.png")
 def icon_192():
     return FileResponse(
