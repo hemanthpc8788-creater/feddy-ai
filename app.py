@@ -1,4 +1,5 @@
 
+from fastapi import FastAPI
 import logging
 import re
 import time
@@ -12,7 +13,7 @@ from ddgs import DDGS
 from pathlib import Path
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
-
+logger = logging.getLogger(__name__)
 app = FastAPI(title="FEDDY AI Assistant")
 
 BASE_DIR = Path(__file__).resolve().parent
