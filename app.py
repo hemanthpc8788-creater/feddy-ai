@@ -14,13 +14,23 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("FEDDY")
-
 app = FastAPI(title="FEDDY AI Assistant")
+
+BASE_DIR = Path(__file__).resolve().parent
+
 @app.get("/feddy-icon-192.png")
 def icon_192():
-    return FileResponse("feddy-icon-192.png")
+    return FileResponse(
+        BASE_DIR / "feddy-icon-192.png",
+        media_type="image/png"
+    )
+
+@app.get("/feddy-icon-512.png")
+def icon_512():
+    return FileResponse(
+        BASE_DIR / "feddy-icon-512.png",
+        media_type="image/png"
+    )
 
 @app.get("/manifest.json")
 def get_manifest():
@@ -47,6 +57,7 @@ def get_manifest():
                 "type": "image/png"
             }
         ]
+    }
     }
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; FEDDY/3.4)"
