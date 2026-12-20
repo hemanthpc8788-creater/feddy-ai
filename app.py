@@ -285,7 +285,7 @@ def verify_pdf(url):
                     response.close()
 
                     if not location:
-                        def search_web(query, max_results=MAX_SEARCH_RESULTS):
+def search_web(query, max_results=MAX_SEARCH_RESULTS):
 
     for attempt in range(2):
 
@@ -300,12 +300,27 @@ def verify_pdf(url):
                 )
 
             results = list(results or [])
-            print("RESULT URLS:", [r.get("href") for r in results], flush=True)
+
+            print(
+                "RESULT URLS:",
+                [r.get("href") for r in results],
+                flush=True
+            )
 
             if results:
                 return results
 
         except Exception as error:
+            logger.warning(
+                "Search attempt %s failed: %s",
+                attempt + 1,
+                error
+            )
+
+            if attempt == 0:
+                time.sleep(1)
+
+    return []
             logger.warning("Search attempt %s failed: %s", attempt + 1, error)
 
             if attempt == 0:
