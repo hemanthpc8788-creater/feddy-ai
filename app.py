@@ -1,3 +1,4 @@
+
 import os
 import re
 import time
@@ -17,7 +18,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel, Field
 
 # --------------------------------------------------
-# FEDDY 4.0 CONFIGURATION
+# FEDDY 4.1 CONFIGURATION
 # --------------------------------------------------
 
 logging.basicConfig(level=logging.INFO)
@@ -25,7 +26,7 @@ logger = logging.getLogger("FEDDY")
 
 app = FastAPI(
     title="FEDDY AI Assistant",
-    version="4.0",
+    version="4.1",
     docs_url=None,
     redoc_url=None
 )
@@ -39,7 +40,7 @@ MAX_PAGES = 6
 MAX_PDFS = 20
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; FEDDY/4.0)"
+    "User-Agent": "Mozilla/5.0 (compatible; FEDDY/4.1)"
 }
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -60,13 +61,19 @@ class SearchRequest(BaseModel):
 # --------------------------------------------------
 
 def static_file(name, media_type, headers=None):
-    # FIX: a missing file used to cause a 500 error; now it is a clean 404.
     path = BASE_DIR / name
 
     if not path.is_file():
-        raise HTTPException(status_code=404, detail=f"{name} not found")
+        raise HTTPException(
+            status_code=404,
+            detail=f"{name} not found"
+        )
 
-    return FileResponse(path, media_type=media_type, headers=headers)
+    return FileResponse(
+        path,
+        media_type=media_type,
+        headers=headers
+    )
 
 
 @app.get("/sw.js")
@@ -102,8 +109,16 @@ def get_manifest():
         "background_color": "#050505",
         "theme_color": "#050505",
         "icons": [
-            {"src": "/feddy-icon-192.png", "sizes": "192x192", "type": "image/png"},
-            {"src": "/feddy-icon-512.png", "sizes": "512x512", "type": "image/png"}
+            {
+                "src": "/feddy-icon-192.png",
+                "sizes": "192x192",
+                "type": "image/png"
+            },
+            {
+                "src": "/feddy-icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png"
+            }
         ]
     }
 
@@ -124,10 +139,6 @@ def safe_public_url(url):
     """
     Reject local, private, reserved and non-HTTP URLs.
     Only allow standard web ports.
-
-    Note: DNS is resolved again by requests, so a DNS-rebinding attack
-    is still theoretically possible. For strict protection, pin the
-    resolved IP when connecting.
     """
 
     try:
@@ -199,7 +210,6 @@ def safe_get(url):
 
         try:
             with make_session() as session:
-
                 response = session.get(
                     current_url,
                     timeout=TIMEOUT,
@@ -221,7 +231,9 @@ def safe_get(url):
                     response.close()
                     return None
 
-                content_type = response.headers.get("Content-Type", "").lower()
+                content_type = response.headers.get(
+                    "Content-Type", ""
+                ).lower()
 
                 if "html" not in content_type and "text/" not in content_type:
                     response.close()
@@ -243,11 +255,16 @@ def safe_get(url):
                 encoding = response.encoding or "utf-8"
                 response.close()
 
-                # FIX: use the page's declared charset instead of forcing UTF-8.
                 try:
-                    return bytes(content).decode(encoding, errors="replace")
+                    return bytes(content).decode(
+                        encoding,
+                        errors="replace"
+                    )
                 except LookupError:
-                    return bytes(content).decode("utf-8", errors="replace")
+                    return bytes(content).decode(
+                        "utf-8",
+                        errors="replace"
+                    )
 
         except Exception as error:
             logger.warning("Website fetch failed: %s", error)
@@ -270,14 +287,15 @@ def verify_pdf(url):
 
         try:
             with make_session() as session:
-
                 response = session.get(
                     current_url,
                     timeout=TIMEOUT,
                     allow_redirects=False,
                     stream=True,
-                    # FIX: ask for uncompressed bytes so the signature is readable.
-                    headers={"Range": "bytes=0-7", "Accept-Encoding": "identity"}
+                    headers={
+                        "Range": "bytes=0-7",
+                        "Accept-Encoding": "identity"
+                    }
                 )
 
                 if response.is_redirect or response.is_permanent_redirect:
@@ -285,6 +303,31 @@ def verify_pdf(url):
                     response.close()
 
                     if not location:
+                        return False
+
+                    current_url = urljoin(current_url, location)
+                    continue
+
+                if response.status_code not in (200, 206):
+                    response.close()
+                    return False
+
+                signature = next(response.iter_content(8), b"")
+                response.close()
+
+                return signature.startswith(b"%PDF-")
+
+        except Exception as error:
+            logger.warning("PDF verification failed: %s", error)
+            return False
+
+    return False
+
+
+# --------------------------------------------------
+# DUCKDUCKGO SEARCH
+# --------------------------------------------------
+
 def search_web(query, max_results=MAX_SEARCH_RESULTS):
 
     for attempt in range(2):
@@ -303,7 +346,7 @@ def search_web(query, max_results=MAX_SEARCH_RESULTS):
 
             print(
                 "RESULT URLS:",
-                [r.get("href") for r in results],
+                [item.get("href") for item in results],
                 flush=True
             )
 
@@ -316,40 +359,6 @@ def search_web(query, max_results=MAX_SEARCH_RESULTS):
                 attempt + 1,
                 error
             )
-
-            if attempt == 0:
-                time.sleep(1)
-
-    return []
-            logger.warning("Search attempt %s failed: %s", attempt + 1, error)
-
-            if attempt == 0:
-                time.sleep(1)
-
-    return []
-
-
-# --------------------------------------------------
-# DUCKDUCKGO SEARCH
-# --------------------------------------------------
-
-def search_web(query, max_results=MAX_SEARCH_RESULTS):
-
-    for attempt in range(2):
-
-        try:
-            with DDGS(timeout=TIMEOUT) as search:
-                results = search.text(
-                    query,
-                    region="in-en",
-                    max_results=max_results
-                )
-
-            if results:
-                return list(results)
-
-        except Exception as error:
-            logger.warning("Search attempt %s failed: %s", attempt + 1, error)
 
             if attempt == 0:
                 time.sleep(1)
@@ -368,7 +377,10 @@ def university_priority(url):
 
 
 def source_sort(sources):
-    return sorted(sources, key=lambda item: university_priority(item["url"]))
+    return sorted(
+        sources,
+        key=lambda item: university_priority(item["url"])
+    )
 
 
 # --------------------------------------------------
@@ -376,10 +388,12 @@ def source_sort(sources):
 # --------------------------------------------------
 
 def extract_page_text(html):
-
     soup = BeautifulSoup(html, "html.parser")
 
-    for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
+    for tag in soup([
+        "script", "style", "nav", "footer",
+        "header", "noscript"
+    ]):
         tag.decompose()
 
     return clean_text(soup.get_text(" "))[:1800]
@@ -390,7 +404,6 @@ def extract_page_text(html):
 # --------------------------------------------------
 
 def extract_pdf_links(html, page_url):
-
     soup = BeautifulSoup(html, "html.parser")
 
     links = []
@@ -400,8 +413,6 @@ def extract_pdf_links(html, page_url):
 
         url = urljoin(page_url, tag["href"])
 
-        # FIX: check the cheap ".pdf" test first. Previously every link on
-        # the page triggered a DNS lookup before this check, which was slow.
         if not is_pdf_url(url) or url in seen:
             continue
 
@@ -424,9 +435,6 @@ def extract_pdf_links(html, page_url):
 
 def find_pdfs(question):
 
-    # FIX: the old queries wrapped the whole question in quotes AND appended
-    # "question paper" again, forcing an exact-phrase match that rarely
-    # returns anything. The user's text is used unquoted now.
     queries = [
         f"{question} filetype:pdf",
         f"{question} previous year university question paper",
@@ -447,7 +455,7 @@ def find_pdfs(question):
     for index, query in enumerate(queries):
 
         if index:
-            time.sleep(0.5)  # be gentle with the search provider
+            time.sleep(0.5)
 
         results = search_web(query)
 
@@ -474,6 +482,7 @@ def find_pdfs(question):
                 pages[url] = entry
 
     # Verify direct PDF results
+
     for item in pdf_candidates.values():
 
         if pdf_checks >= MAX_PDFS:
@@ -485,11 +494,10 @@ def find_pdfs(question):
         if verify_pdf(item["url"]):
             pdfs[item["url"]] = item
 
-    # Visit ordinary websites and look for PDF links
+    # Visit websites and look for PDF links
+
     for item in source_sort(list(pages.values()))[:MAX_PAGES]:
 
-        # FIX: the old code only broke the inner loop, so pages kept being
-        # downloaded even after the PDF check limit was reached.
         if pdf_checks >= MAX_PDFS:
             break
 
@@ -516,7 +524,6 @@ def find_pdfs(question):
 
     return {
         "pdf_sources": source_sort(list(pdfs.values())),
-        # FIX: PDF URLs no longer appear in the "websites" list.
         "website_sources": source_sort(list(pages.values())),
         "successful_searches": successful,
         "failed_searches": failed,
@@ -555,7 +562,9 @@ def general_search(question):
                     "snippet": clean_text(item.get("body", ""))
                 }
 
-    sources = source_sort(list(results_by_url.values()))[:5]
+    sources = source_sort(
+        list(results_by_url.values())
+    )[:5]
 
     for source in sources:
 
@@ -621,7 +630,10 @@ Rules:
             json={
                 "model": GROQ_MODEL,
                 "messages": [
-                    {"role": "system", "content": system_prompt},
+                    {
+                        "role": "system",
+                        "content": system_prompt
+                    },
                     {
                         "role": "user",
                         "content": (
@@ -640,9 +652,11 @@ Rules:
 
         answer = response.json()["choices"][0]["message"]["content"]
 
-        # FIX: clean_text() collapsed every newline, destroying the headings
-        # and bullet points the prompt asks for. Keep line breaks.
-        answer = re.sub(r"\n{3,}", "\n\n", (answer or "").strip())
+        answer = re.sub(
+            r"\n{3,}",
+            "\n\n",
+            (answer or "").strip()
+        )
 
         return answer or None
 
@@ -670,7 +684,9 @@ def fallback_answer(sources):
         snippet = clean_text(source.get("snippet", ""))
 
         if snippet:
-            answer_parts.append(f"{source['title']}: {snippet}")
+            answer_parts.append(
+                f"{source['title']}: {snippet}"
+            )
 
     if answer_parts:
         return (
@@ -714,7 +730,7 @@ def health():
     return {
         "status": "online",
         "app": "FEDDY",
-        "version": "4.0",
+        "version": "4.1",
         "ai_enabled": bool(GROQ_API_KEY),
         "search_engine": "DuckDuckGo"
     }
@@ -754,7 +770,10 @@ def api_search(request: SearchRequest):
             "question paper pdf"
         )
 
-        is_paper_search = any(k in question_lower for k in paper_keywords)
+        is_paper_search = any(
+            keyword in question_lower
+            for keyword in paper_keywords
+        )
 
         # ------------------------------------------
         # QUESTION PAPER MODE
@@ -783,6 +802,7 @@ def api_search(request: SearchRequest):
 
             elif website_sources:
                 answer = (
+                    
                     "FEDDY found related websites, but could "
                     "not verify a direct PDF download. "
                     "Open the websites to check their documents."
@@ -809,7 +829,10 @@ def api_search(request: SearchRequest):
 
         sources = general_search(question)
 
-        answer = generate_ai_answer(question, sources) or fallback_answer(sources)
+        answer = (
+            generate_ai_answer(question, sources)
+            or fallback_answer(sources)
+        )
 
         return {
             "answer": answer,
@@ -822,12 +845,22 @@ def api_search(request: SearchRequest):
 
     except Exception:
         logger.exception("Search failed")
+
         return empty_response(
             "Something went wrong while searching. Please try again."
         )
 
 
+# --------------------------------------------------
+# START SERVER
+# --------------------------------------------------
+
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "8000")))
+    uvicorn.run(
+        app,
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", "8000"))
+    )
+    
