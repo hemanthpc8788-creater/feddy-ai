@@ -285,27 +285,33 @@ def verify_pdf(url):
                     response.close()
 
                     if not location:
-                        return False
+                        def search_web(query, max_results=MAX_SEARCH_RESULTS):
 
-                    current_url = urljoin(current_url, location)
-                    continue
+    for attempt in range(2):
 
-                if response.status_code not in (200, 206):
-                    response.close()
-                    return False
+        try:
+            print("QUERY SENT TO SEARCH:", query, flush=True)
 
-                # FIX: response.raw.read() skips content decoding and can
-                # return fewer bytes; iter_content is the reliable way.
-                signature = next(response.iter_content(8), b"")
-                response.close()
+            with DDGS(timeout=TIMEOUT) as search:
+                results = search.text(
+                    query,
+                    region="in-en",
+                    max_results=max_results
+                )
 
-                return signature.startswith(b"%PDF-")
+            results = list(results or [])
+            print("RESULT URLS:", [r.get("href") for r in results], flush=True)
+
+            if results:
+                return results
 
         except Exception as error:
-            logger.warning("PDF verification failed: %s", error)
-            return False
+            logger.warning("Search attempt %s failed: %s", attempt + 1, error)
 
-    return False
+            if attempt == 0:
+                time.sleep(1)
+
+    return []
 
 
 # --------------------------------------------------
