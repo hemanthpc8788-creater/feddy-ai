@@ -1,16 +1,11 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="manifest" href="/manifest.json">
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#050505">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#050505">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/feddy-icon-192.png">
-<meta name="theme-color" content="#050505">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FEDDY AI</title>
 
 <style>
@@ -83,20 +78,33 @@ header span {
 
 #results {
     padding: 22px;
-    padding-bottom: 200px;
     white-space: pre-wrap;
     line-height: 1.7;
     overflow-wrap: anywhere;
 }
 
 #sources {
-    padding: 0 22px 170px;
+    padding: 0 22px;
 }
 
 #sources a {
     display: block;
     color: #00bfff;
     margin: 12px 0;
+}
+
+.clear-wrap {
+    text-align: center;
+    padding: 10px 22px 200px;
+}
+
+#clearButton {
+    background: transparent;
+    color: #888;
+    border: 1px solid #333;
+    border-radius: 20px;
+    padding: 8px 16px;
+    font-size: 13px;
 }
 
 .search-area {
@@ -127,7 +135,7 @@ textarea {
     justify-content: flex-end;
 }
 
-button {
+#searchButton {
     background: #00bfff;
     color: black;
     border: none;
@@ -138,7 +146,7 @@ button {
     font-weight: bold;
 }
 
-button:disabled {
+#searchButton:disabled {
     opacity: 0.5;
 }
 
@@ -163,17 +171,21 @@ button:disabled {
 
 <div class="radar" id="radar">⌖</div>
 
-<div class="status" id="status">
-YOUR PERSONAL AI ASSISTANT
-</div>
+<div class="status" id="status">YOUR PERSONAL AI ASSISTANT</div>
 
 <div class="welcome" id="welcome">
     <h2>How can I help you?</h2>
     <p>Ask FEDDY anything.</p>
 </div>
-const FEDDY_HISTORY_KEY = "feddy_chat_history_v1";
+
 <div id="results" aria-live="polite"></div>
 <div id="sources"></div>
+
+<div class="clear-wrap">
+    <button id="clearButton" onclick="clearFeddyHistory()">
+        Clear Chat History
+    </button>
+</div>
 
 <div class="search-area">
     <textarea id="prompt"
@@ -181,12 +193,11 @@ const FEDDY_HISTORY_KEY = "feddy_chat_history_v1";
         aria-label="Enter your question"></textarea>
 
     <div class="actions">
-        <button id="searchButton"
-            onclick="searchAI()">↑</button>
+        <button id="searchButton" onclick="searchAI()">↑</button>
     </div>
 </div>
 
-
+<script>
 const FEDDY_HISTORY_KEY = "feddy_chat_history_v1";
 
 function getFeddyHistory() {
@@ -200,19 +211,23 @@ function getFeddyHistory() {
 }
 
 function saveFeddyMessage(role, content) {
-    const history = getFeddyHistory();
+    try {
+        const history = getFeddyHistory();
 
-    history.push({
-        role: role,
-        content: content,
-        time: new Date().toISOString()
-    });
+        history.push({
+            role: role,
+            content: content,
+            time: new Date().toISOString()
+        });
 
-    // Keep the latest 100 messages
-    localStorage.setItem(
-        FEDDY_HISTORY_KEY,
-        JSON.stringify(history.slice(-100))
-    );
+        // Keep the latest 100 messages
+        localStorage.setItem(
+            FEDDY_HISTORY_KEY,
+            JSON.stringify(history.slice(-100))
+        );
+    } catch (error) {
+        console.warn("Could not save history", error);
+    }
 }
 
 function clearFeddyHistory() {
@@ -225,8 +240,7 @@ function clearFeddyHistory() {
 
 async function searchAI() {
 
-    const prompt =
-        document.getElementById("prompt").value.trim();
+    const prompt = document.getElementById("prompt").value.trim();
 
     if (!prompt) return;
 
@@ -244,6 +258,8 @@ async function searchAI() {
     sources.replaceChildren();
     button.disabled = true;
 
+    saveFeddyMessage("user", prompt);
+
     try {
 
         const response = await fetch("/api/search", {
@@ -251,20 +267,17 @@ async function searchAI() {
             headers: {
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({
-                prompt: prompt
-            })
+            body: JSON.stringify({ prompt: prompt })
         });
 
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(
-                data.detail || "Search failed"
-            );
+            throw new Error(data.detail || "Search failed");
         }
 
         results.textContent = data.answer;
+        saveFeddyMessage("assistant", data.answer);
 
         for (const source of data.sources || []) {
 
@@ -279,7 +292,7 @@ async function searchAI() {
         }
 
         status.textContent = "ANALYSIS COMPLETE";
-<script>
+
     } catch (error) {
 
         results.textContent =
@@ -295,22 +308,14 @@ async function searchAI() {
 }
 
 document.getElementById("prompt")
-    .addEventListener("keydown", function(event) {
+    .addEventListener("keydown", function (event) {
 
         if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             searchAI();
         }
     });
-<script>
-if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js")
-            .then(() => console.log("FEDDY Service Worker Registered"))
-            .catch(error => console.error(error));
-    });
-}
-<script>
+
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
         navigator.serviceWorker.register("/sw.js")
@@ -319,15 +324,6 @@ if ("serviceWorker" in navigator) {
     });
 }
 </script>
-<button onclick="clearFeddyHistory()">
-    Clear Chat History
-</button>
-<script>
-if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js");
-    });
-}
-</script>
+
 </body>
 </html>
